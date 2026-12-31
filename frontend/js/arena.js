@@ -181,9 +181,35 @@
 
       document.getElementById('memeTickerTitle').textContent = `${m.emoji} ${m.ticker}`;
       document.getElementById('memeNameSub').textContent = m.name;
+      const pumpLink = document.getElementById('memePumpLink');
+      if (pumpLink) {
+        if (m.pump_url) {
+          pumpLink.href = m.pump_url;
+          pumpLink.classList.remove('hidden');
+        } else {
+          pumpLink.classList.add('hidden');
+        }
+      }
       const mb = document.getElementById('memeStatusBadge');
-      mb.textContent = m.status === 'LIVE' ? 'LIVE CURVE' : m.status;
-      mb.className = `badge ${m.status === 'LIVE' ? 'badge-green' : m.status === 'GRADUATED' ? 'badge-amber' : 'badge-pink'}`;
+      if (m.source === 'PUMPFUN') {
+        mb.textContent = '🟢 PUMP.FUN LIVE';
+        mb.className = 'badge badge-green';
+      } else {
+        mb.textContent = m.status === 'LIVE' ? '🟡 SIM CURVE' : m.status;
+        mb.className = `badge ${m.status === 'LIVE' ? 'badge-amber' : m.status === 'GRADUATED' ? 'badge-green' : 'badge-pink'}`;
+      }
+
+      const radar = document.getElementById('pumpRadarStrip');
+      if (radar && m.live_launches && m.live_launches.length > 0) {
+        radar.innerHTML =
+          '<span class="cyan" style="font-size:10px;font-weight:800;">📡 LIVE LAUNCHES:</span> ' +
+          m.live_launches
+            .map((lk) => {
+              const active = lk.mint === m.mint ? 'high' : 'mid';
+              return `<span class="hist-pill ${active}" onclick="window.selectPumpToken('${lk.mint}')" title="Click to paper-trade real Pump.fun token">${lk.ticker} $${lk.mc_k.toFixed(1)}K</span>`;
+            })
+            .join('');
+      }
 
       document.getElementById('memeMc').textContent = `$${m.mc_k.toFixed(1)}K`;
       document.getElementById('memeAth').textContent = `$${m.ath_mc_k.toFixed(1)}K`;
@@ -270,6 +296,62 @@
     document.getElementById('fairModal').classList.remove('hidden');
     document.getElementById('btnRunVerify').click();
   };
+
+  window.selectPumpToken = async (mint) => {
+    const r = await fetch('/api/meme/select', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mint }),
+    });
+    const d = await r.json();
+    if (d.ok) { ArenaSFX.play('buy'); toast(`Locked onto LIVE Pump.fun token ${d.ticker}!`); }
+    else toast(d.error || 'Switch failed', true);
+  };
+
+  function downloadFlexCard() {
+    const c = document.createElement('canvas');
+    c.width = 960;
+    c.height = 540;
+    const ctx = c.getContext('2d');
+    const grad = ctx.createLinearGradient(0, 0, 960, 540);
+    grad.addColorStop(0, '#05070c');
+    grad.addColorStop(1, '#0c1a26');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 960, 540);
+
+    ctx.strokeStyle = '#00ff88';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(18, 18, 924, 504);
+
+    ctx.fillStyle = '#00ff88';
+    ctx.font = 'bold 34px Consolas, monospace';
+    ctx.fillText('⚡ PUMP // ARENA — VERIFIED PLAY-MONEY FLEX', 48, 82);
+
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = 'bold 24px Consolas, monospace';
+    ctx.fillText(`PLAYER: ${playerName}`, 48, 150);
+
+    const balTxt = document.getElementById('playerBal')?.textContent || '10.00 SOL';
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 88px Consolas, monospace';
+    ctx.fillText(balTxt, 48, 275);
+
+    const tk = st.meme?.ticker || '$PUMP';
+    const pnlTxt = document.getElementById('memeMyPnl')?.textContent || '0.00 SOL';
+    ctx.fillStyle = '#ffbe0b';
+    ctx.font = 'bold 30px Consolas, monospace';
+    ctx.fillText(`ACTIVE COIN: ${tk}   |   OPEN PNL: ${pnlTxt}`, 48, 360);
+
+    ctx.fillStyle = '#00e5ff';
+    ctx.font = 'bold 22px Consolas, monospace';
+    ctx.fillText('PLAY FREE: pump-arena.onrender.com   •   github.com/karidasd/pump-arena', 48, 470);
+
+    const a = document.createElement('a');
+    a.download = `pump-arena-flex-${Date.now()}.png`;
+    a.href = c.toDataURL('image/png');
+    a.click();
+    toast('📸 Flex PnL Card downloaded!');
+  }
 
   async function initPlayer() {
     const r = await fetch('/api/player/init', {
@@ -365,7 +447,8 @@
     document.getElementById('btnSendChat').addEventListener('click', sendChat);
     document.getElementById('chatInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') sendChat(); });
 
-    // Sound toggle
+    // Sound toggle & Flex Card
+    document.getElementById('btnFlexCard').addEventListener('click', downloadFlexCard);
     const sBtn = document.getElementById('btnSound');
     sBtn.addEventListener('click', () => {
       ArenaSFX.enabled = !ArenaSFX.enabled;

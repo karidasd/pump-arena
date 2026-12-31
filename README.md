@@ -5,7 +5,7 @@
 <h1 align="center">⚡ PUMP // ARENA</h1>
 
 <p align="center">
-  <strong>Open-Source Pump.fun-Style Crypto Crash &amp; Meme-Coin Bonding Curve Simulator — HMAC-SHA256 Provably Fair • Real-Time WebSockets • Phantom/MetaMask Devnet Wallet Connect</strong>
+  <strong>Open-Source Live Pump.fun Paper-Trading Arena &amp; Provably Fair Crypto Crash Simulator — Real-Time Solana Firehose (`PumpPortal`) • HMAC-SHA256 Commit-Reveal • Phantom/MetaMask Devnet Wallet Connect</strong>
 </p>
 
 <p align="center">
@@ -18,9 +18,9 @@
   <a href="https://github.com/karidasd/pump-arena/actions/workflows/ci.yml">
     <img src="https://img.shields.io/github/actions/workflow/status/karidasd/pump-arena/ci.yml?style=for-the-badge&label=CI&labelColor=0b1019" alt="CI" />
   </a>
+  <img src="https://img.shields.io/badge/Feed-Live%20Pump.fun%20WS-00ff88?style=for-the-badge&labelColor=0b1019" alt="Live Pump.fun Feed" />
   <img src="https://img.shields.io/badge/Provably%20Fair-HMAC--SHA256-00e5ff?style=for-the-badge&labelColor=0b1019" alt="Provably Fair" />
   <img src="https://img.shields.io/badge/License-MIT-ffbe0b?style=for-the-badge&labelColor=0b1019" alt="MIT License" />
-  <img src="https://img.shields.io/badge/Docker-Ready-ff2e63?style=for-the-badge&labelColor=0b1019" alt="Docker Ready" />
 </p>
 
 <p align="center">
@@ -45,31 +45,39 @@
 
 ---
 
-## 🔥 Why PUMP // ARENA?
+## 🎯 What Exactly Does PUMP // ARENA Do?
 
-Want to study **Provably Fair cryptography**, **bonding curve dynamics**, **real-time WebSocket game engines**, or just experience the adrenaline of **Pump.fun rugpulls & 10x Crash rockets** without losing a single cent of real money?
+**PUMP // ARENA** is a real-time, open-source **Solana Meme-Coin Paper-Trading & Provably Fair Crash Arena**. Every visitor starts with **`10.00 Virtual SOL`** (plus a free **`+10 FREE`** refill faucet if you get rekt) so you can practice sniping live Pump.fun launches, test risk discipline, and audit real Provably Fair cryptography with **zero financial risk**.
 
-| Capability | Typical Black-Box Crypto Sites | **PUMP // ARENA (Open Source)** |
-| :--- | :---: | :---: |
-| Transparent HMAC-SHA256 Commit-Reveal Source Code | Closed / Opaque | ✅ 100% Auditable Python |
-| Built-in 1-Click Cryptographic Round Verifier | Rarely verifiable | ✅ Click any past round pill |
-| Live Pump.fun-Style Meme Bonding Curve Simulator | Real SOL risk | ✅ Virtual SOL + Free Faucet |
-| Phantom (Solana Devnet) & MetaMask Wallet Connect | Risky mainnet signing | ✅ Read-only Testnet / Devnet |
-| Pure Web Audio Synth SFX + 5Hz WebSockets | Heavy bloat | ✅ Zero external audio files |
-| Self-Host Anywhere (Python / Docker / Render) | Proprietary | ✅ 1-Command / 1-Click |
+### 1. 🟢 Live Pump.fun Solana Feed & Bonding Curve Paper-Trading (Column 2)
+- Connects directly to the public **PumpPortal WebSocket (`wss://pumpportal.fun/api/data`)** with zero API keys to stream **real brand-new Solana tokens launching on Pump.fun right now**.
+- **📡 Live Launch Radar:** Displays the latest real Pump.fun token launches at the top of the card — click **any live coin** to lock onto its real-time bonding curve and paper-trade it immediately.
+- **Real Swaps & Bonding Curve:** Streams real on-chain BUY/SELL trades, live Market Cap (`$K`), ATH, dynamic **Rug Risk %**, and **Bonding Curve % toward Raydium Graduation (`$69K`)**, plus a direct **`↗ PUMP.FUN`** link to inspect the real token on `pump.fun/coin/<mint>`.
+- **Instant Execution:** Smash **`APE 0.5 / 1.0 / 2.0 SOL`** to buy and **`SELL 50%`** or **`DUMP 100%`** to lock profits before a rug.
+- *(Includes automatic seamless fallback to the built-in Bonding Curve Simulator if the external feed is ever offline.)*
+
+### 2. 🚀 Provably Fair PUMP CRASH Multiplier Engine (Column 1)
+- Every round has a **5-second betting window** (`0.5 / 1 / 2 / 5 SOL` + optional **Auto-Cashout**, e.g. `2.00x`).
+- Once launched, the glowing neon rocket multiplier climbs at **5Hz (`1.00x → 100.00x`)** until it **RUGS** at a cryptographically predetermined crash point.
+- **100% Transparent Commit-Reveal:** Before betting closes, the server publishes **`SHA-256(server_seed)`**. After the round crashes, the server reveals the raw `server_seed`. Click any past round pill (`12.84x`, `4.55x`, `1.00x`) to open the built-in **🔐 FAIR Verifier Modal** and mathematically verify the round was never manipulated.
+
+### 3. 🔌 Web3 Wallet Connect (Phantom Devnet & MetaMask) + Social Layer (Column 3)
+- Click **`🔌 CONNECT WALLET (DEVNET)`** to connect **Phantom (Solana Devnet)** or **MetaMask** — uses your shortened address on the **Global Leaderboard** & **Live Degen Chat** and displays your live Solana Devnet SOL balance (100% read-only, never requests transactions).
+- **📸 Shareable Flex PnL Cards:** Click **`📸 FLEX`** in the top bar to generate and download a neon **PnL Flex Card PNG** to share on X / Discord.
+- **🔊 Pure Web Audio Synth SFX:** Built-in arcade audio feedback for buys, wins, and rugpulls with zero external audio files.
 
 ---
 
-## 🧩 Core Modules
+## 🔥 Why PUMP // ARENA?
 
-1. **🚀 PUMP CRASH (Provably Fair HMAC-SHA256):**
-   - 5Hz live WebSocket multiplier rocket curve (`1.00x → 100.00x`), Auto-Cashout (`2.00x`), quick bets (`0.5 / 1 / 2 / 5 SOL`), and instant **Cash Out**.
-   - Click any past round pill (`12.84x`, `1.00x`, `4.55x`) to open the **🔐 FAIR Verifier Modal** and mathematically verify the round's `SHA-256(server_seed)` commit and crash point.
-2. **🐸 MEME BONDING CURVE ARENA:**
-   - Auto-launching AI meme coins (`$PEPEGPT`, `$GOLDWIF`, `$QUANTCAT`, `$RUGAI`, `$SOLBULL`, `$FEDPRINT`) racing to **Raydium Graduation (`$69K` Market Cap)** — or getting **dev-rugged (`-99%`)**!
-   - Live **Rug Risk Meter**, whale pumps, jeet dumps, and instant **`APE 0.5 / 1 / 2 SOL`** + **`SELL 50% / DUMP 100%`**.
-3. **🔌 Web3 Wallet Connect (Solana Devnet & EVM Testnet):**
-   - Connect **Phantom** (reads live Solana Devnet balance via public RPC) or **MetaMask** to flex your address on the **Global Leaderboard** & **Live Degen Chat**.
+| Capability | Typical Black-Box Crypto Sites | **PUMP // ARENA (Open Source)** |
+| :--- | :---: | :---: |
+| Live Real-Time Pump.fun Token Launches & Swaps | Real SOL risk | ✅ Live Firehose + Virtual SOL Paper Trading |
+| Transparent HMAC-SHA256 Commit-Reveal Source Code | Closed / Opaque | ✅ 100% Auditable Python |
+| Built-in 1-Click Cryptographic Round Verifier | Rarely verifiable | ✅ Click any past round pill |
+| Phantom (Solana Devnet) & MetaMask Wallet Connect | Risky mainnet signing | ✅ Read-only Testnet / Devnet |
+| 1-Click Shareable Flex PnL Cards & Arcade SFX | Heavy bloat | ✅ Pure Canvas + Web Audio API |
+| Self-Host Anywhere (Python / Docker / Render) | Proprietary | ✅ 1-Command / 1-Click |
 
 ---
 
@@ -86,7 +94,7 @@ sequenceDiagram
     P->>S: Click Past Round Pill -> Verify SHA-256 Hash & Exact Crash Point
 ```
 
-Anyone can verify any past round independently in 5 lines of Python:
+Anyone can verify any past Crash round independently in 4 lines of Python:
 
 ```python
 import hashlib, hmac
@@ -123,5 +131,5 @@ docker compose up --build
 
 <p align="center">
   <strong>Built for Web3 builders, quants &amp; degens who love transparent open-source systems.</strong><br/>
-  If you had fun or learned from the Provably Fair engine, drop a ⭐ on GitHub!
+  If you had fun or learned from the live Pump.fun feed &amp; Provably Fair engine, drop a ⭐ on GitHub!
 </p>

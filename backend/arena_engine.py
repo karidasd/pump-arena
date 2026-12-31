@@ -49,7 +49,9 @@ class PumpArenaEngine:
         self.crash_bets: Dict[str, Dict[str, Any]] = {}
         self.crash_history: List[Dict[str, Any]] = []
 
-        # Meme Bonding Curve state
+        # Meme Bonding Curve state (supports REAL Live Pump.fun feed + Simulator fallback)
+        self.pumpfun_connected = False
+        self.pumpfun_launches: List[Dict[str, Any]] = []
         self.meme_round = 0
         self.meme_token: Dict[str, Any] = {}
         self.meme_history: List[Dict[str, Any]] = []
@@ -231,6 +233,9 @@ class PumpArenaEngine:
         start_mc = round(random.uniform(4.2, 6.8), 2)  # $K market cap
         self.meme_token = {
             "round": self.meme_round,
+            "source": "SIM",
+            "mint": "",
+            "pump_url": "",
             "ticker": meta["ticker"],
             "name": meta["name"],
             "emoji": meta["emoji"],
@@ -245,6 +250,88 @@ class PumpArenaEngine:
             "ended_at": 0.0,
             "points": [{"t": 0.0, "mc": start_mc}],
         }
+
+    def handle_pumpfun_event(self, event_type: str, data: Dict[str, Any]) -> None:
+        """Receives live events from PumpPortal WebSocket (wss://pumpportal.fun/api/data)."""
+        if event_type == "status":
+            self.pumpfun_connected = bool(data.get("connected", False))
+            return
+
+        if event_type == "new_token":
+            self.pumpfun_launches.insert(0, data)
+            if len(self.pumpfun_launches) > 10:
+                self.pumpfun_launches.pop()
+            self._push_tape("LAUNCH", "PUMP.FUN", f"🆕 {data['ticker']} launched @ ${data['mc_k']:.1f}K", "cyan")
+            return
+
+        if event_type == "active_token":
+            self._switch_to_real_token(data)
+            return
+
+        if event_type == "trade":
+            tk = self.meme_token
+            if tk.get("source") != "PUMPFUN" or tk.get("mint") != data.get("mint"):
+                return
+            mc_k = float(data["mc_k"])
+            age = round(time.time() - tk["started_at"], 1)
+            tk["mc_k"] = mc_k
+            tk["ath_mc_k"] = max(tk["ath_mc_k"], mc_k)
+            tk["curve_pct"] = float(data["curve_pct"])
+            # Dynamic rug risk based on drawdown from ATH
+            dd_ratio = 1.0 - (mc_k / tk["ath_mc_k"]) if tk["ath_mc_k"] > 0 else 0.0
+            tk["rug_risk"] = int(min(98, max(15, 25 + dd_ratio * 85)))
+            tk["points"].append({"t": age, "mc": mc_k})
+            if len(tk["points"]) > 180:
+                tk["points"].pop(0)
+
+            sol_amt = float(data["sol_amount"])
+            if sol_amt >= 0.25:
+                side = data["side"]
+                col = "green" if side == "BUY" else "red"
+                icon = "🐋" if sol_amt >= 1.5 else ("🟢" if side == "BUY" else "🔴")
+                self._push_tape(side, data["trader"], f"{icon} {side} {sol_amt:.2f} SOL {tk['ticker']} (${mc_k:.1f}K)", col)
+
+    def _switch_to_real_token(self, tok: Dict[str, Any]) -> None:
+        # Auto-settle any existing paper positions cleanly at current market cap before switching
+        cur_mc = float(self.meme_token.get("mc_k") or 5.0)
+        for pid, pos in list(self.meme_positions.items()):
+            p = self.players.get(pid)
+            if p and pos["tokens"] > 0:
+                sol_out = round(pos["tokens"] * cur_mc, 2)
+                prof = round(sol_out - pos["cost_sol"], 2)
+                p["balance"] = round(p["balance"] + sol_out, 2)
+                p["total_pnl"] = round(p["total_pnl"] + prof, 2)
+        self.meme_positions = {}
+
+        self.meme_round += 1
+        mc_k = float(tok.get("mc_k") or 5.2)
+        mint = tok["mint"]
+        self.meme_token = {
+            "round": self.meme_round,
+            "source": "PUMPFUN",
+            "mint": mint,
+            "pump_url": f"https://pump.fun/coin/{mint}",
+            "ticker": tok["ticker"],
+            "name": tok["name"],
+            "emoji": "🔥",
+            "tagline": f"LIVE SOLANA PUMP.FUN • {mint[:6]}..{mint[-4:]}",
+            "status": "LIVE",
+            "mc_k": mc_k,
+            "start_mc_k": mc_k,
+            "ath_mc_k": mc_k,
+            "curve_pct": float(tok.get("curve_pct") or 5.0),
+            "rug_risk": 30,
+            "started_at": time.time(),
+            "ended_at": 0.0,
+            "points": [{"t": 0.0, "mc": mc_k}],
+        }
+
+    def select_pumpfun_mint(self, mint: str) -> Optional[Dict[str, Any]]:
+        tok = next((x for x in self.pumpfun_launches if x["mint"] == mint), None)
+        if tok:
+            self._switch_to_real_token(tok)
+            return tok
+        return None
 
     def buy_meme(self, player_id: str, name: str, sol_amount: float) -> Dict[str, Any]:
         p = self.ensure_player(player_id, name)
@@ -297,6 +384,15 @@ class PumpArenaEngine:
 
     def _tick_meme(self, now: float) -> None:
         tk = self.meme_token
+        # When locked onto a REAL live Pump.fun coin, real WebSocket trades drive the curve!
+        if tk.get("source") == "PUMPFUN":
+            age = round(now - tk["started_at"], 1)
+            if not tk["points"] or (age - tk["points"][-1]["t"]) >= 1.5:
+                tk["points"].append({"t": age, "mc": tk["mc_k"]})
+                if len(tk["points"]) > 180:
+                    tk["points"].pop(0)
+            return
+
         if tk["status"] != "LIVE":
             if (now - tk["ended_at"]) >= 4.5:
                 self._launch_new_meme()
@@ -400,6 +496,8 @@ class PumpArenaEngine:
                 **self.meme_token,
                 "points": self.meme_token["points"][-120:],
                 "history": self.meme_history[:8],
+                "live_launches": self.pumpfun_launches[:8],
+                "pumpfun_connected": self.pumpfun_connected,
                 "my_position": meme_pos_view,
             },
             "tape": self.tape[:18],

@@ -12,11 +12,13 @@ from pydantic import BaseModel
 
 from backend.arena_engine import PumpArenaEngine
 from backend.provably_fair import ProvablyFair
+from backend.pumpfun_feed import PumpFunLiveFeed
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 FRONTEND_DIR = BASE_DIR / "frontend"
 
 engine = PumpArenaEngine()
+pump_feed = PumpFunLiveFeed(engine.handle_pumpfun_event)
 
 
 class PlayerInitReq(BaseModel):
@@ -44,6 +46,10 @@ class MemeBuyReq(BaseModel):
 class MemeSellReq(BaseModel):
     player_id: str
     fraction: float = 1.0
+
+
+class MemeSelectReq(BaseModel):
+    mint: str
 
 
 class ChatReq(BaseModel):
@@ -100,11 +106,13 @@ async def arena_loop() -> None:
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    task = asyncio.create_task(arena_loop())
+    task1 = asyncio.create_task(arena_loop())
+    task2 = asyncio.create_task(pump_feed.run_forever())
     try:
         yield
     finally:
-        task.cancel()
+        task1.cancel()
+        task2.cancel()
 
 
 app = FastAPI(title="PUMP // ARENA — Provably Fair Crypto Simulator", version="1.0.0", lifespan=lifespan)
@@ -147,6 +155,15 @@ async def api_meme_buy(req: MemeBuyReq) -> Dict[str, Any]:
 @app.post("/api/meme/sell")
 async def api_meme_sell(req: MemeSellReq) -> Dict[str, Any]:
     return engine.sell_meme(req.player_id, req.fraction)
+
+
+@app.post("/api/meme/select")
+async def api_meme_select(req: MemeSelectReq) -> Dict[str, Any]:
+    tok = engine.select_pumpfun_mint(req.mint)
+    if not tok:
+        return {"ok": False, "error": "Token not found in live radar."}
+    await pump_feed.request_switch_mint(req.mint)
+    return {"ok": True, "ticker": tok["ticker"]}
 
 
 @app.post("/api/chat")
