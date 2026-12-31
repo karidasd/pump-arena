@@ -21,6 +21,10 @@
 </p>
 
 <p align="center">
+  <a href="https://pump-arena.onrender.com/">
+    <img src="https://img.shields.io/badge/%F0%9F%9A%80%20PLAY%20LIVE%20ARENA-pump--arena.onrender.com-00ff88?style=for-the-badge" alt="Play Live Arena" />
+  </a>
+  &nbsp;
   <a href="https://render.com/deploy?repo=https://github.com/karidasd/pump-arena">
     <img src="https://render.com/images/deploy-to-render-button.svg" alt="Deploy to Render" />
   </a>
