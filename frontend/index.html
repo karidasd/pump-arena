@@ -23,7 +23,9 @@
         <strong id="playerBal" class="green">10.00 SOL</strong>
         <button id="btnFaucet" class="btn-mini" title="Free +10 SOL Refill when below 5 SOL">+10 FREE</button>
       </div>
-      <button id="btnWallet" class="btn-wallet">🔌 CONNECT WALLET (DEVNET)</button>
+      <button id="btnAutoSniper" class="btn-ghost" title="Toggle Built-In AI Auto-Sniper Bot">🤖 SNIPER: OFF</button>
+      <button id="btnBattleModal" class="btn-ghost" title="Create or Join a 3-Minute Private Battle Room">⚔️ BATTLE</button>
+      <button id="btnWallet" class="btn-wallet">🔌 WALLET</button>
       <button id="btnFairModal" class="btn-ghost" title="Verify HMAC-SHA256 Provably Fair Seeds">🔐 FAIR</button>
       <button id="btnFlexCard" class="btn-ghost" title="Download Shareable PnL Flex Card PNG">📸 FLEX</button>
       <button id="btnSound" class="btn-ghost active" title="Toggle Arcade Sound FX">🔊 SFX</button>
@@ -40,7 +42,18 @@
 
   <!-- LIVE PUMP.FUN-STYLE WHALE TAPE -->
   <section class="tape-strip" id="tapeStrip">
-    <span class="tape-pill green">⚡ ARENA LIVE • PROVABLY FAIR HMAC-SHA256 • VIRTUAL SOL SIMULATOR</span>
+    <span class="tape-pill green">⚡ ARENA v3.0 LIVE • PROVABLY FAIR HMAC-SHA256 • AI SNIPER BOTS • VIRTUAL SOL</span>
+  </section>
+
+  <!-- 3-MINUTE PRIVATE BATTLE ROOM BANNER (SHOWN WHEN ACTIVE) -->
+  <section id="battleBanner" class="battle-banner hidden">
+    <div class="battle-left">
+      <span class="badge badge-amber">⚔️ 3-MIN BATTLE</span>
+      <strong id="battleCodeLbl" class="cyan">DEGEN-0000</strong>
+      <span id="battleTimerLbl" class="green" style="font-weight:900;">03:00</span>
+      <button id="btnCopyRoomLink" class="btn-mini">📋 COPY INVITE LINK</button>
+    </div>
+    <div id="battleStandings" class="battle-standings"></div>
   </section>
 
   <!-- MAIN 3-COLUMN ARENA GRID -->
@@ -115,11 +128,11 @@
         <span class="muted" style="font-size:11px;">📡 Connecting to live Pump.fun Solana launches...</span>
       </div>
 
-      <!-- MEME TELEMETRY & BONDING CURVE BAR -->
+      <!-- MEME TELEMETRY & RUG-O-METER -->
       <div class="meme-stats">
         <div><span class="lbl">MARKET CAP</span><strong id="memeMc" class="green">$5.0K</strong></div>
         <div><span class="lbl">ATH</span><strong id="memeAth" class="amber">$5.0K</strong></div>
-        <div><span class="lbl">RUG RISK</span><strong id="memeRisk" class="pink">24%</strong></div>
+        <div><span class="lbl">🛡️ RUG-O-METER</span><strong id="memeRisk" class="pink">24% • LOW</strong></div>
         <div><span class="lbl">MY PNL</span><strong id="memeMyPnl" class="muted">--</strong></div>
       </div>
 
@@ -149,6 +162,9 @@
         </div>
         <div class="history-strip" id="memeHistory">
           <span class="muted" style="font-size:11px;">Recent launches...</span>
+        </div>
+        <div class="history-strip graveyard-strip" id="rugGraveyard">
+          <span class="pink" style="font-size:10px;font-weight:800;">☠️ RUG GRAVEYARD:</span>
         </div>
       </div>
     </section>
@@ -220,6 +236,24 @@
         <button id="btnConnectMetaMask" class="btn-mega btn-warn" style="padding:10px;">🦊 CONNECT METAMASK (EVM TESTNET)</button>
         <div id="walletInfoBox" class="vf-result muted">Not connected (playing with Guest Virtual SOL).</div>
         <a href="https://faucet.solana.com/" target="_blank" rel="noopener" class="cyan" style="font-size:11px;">💧 Need free Solana Devnet Test SOL? Open Solana Faucet ↗</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3-MINUTE BATTLE ROOM MODAL -->
+  <div id="battleModal" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-hdr">
+        <span>⚔️ 3-MINUTE PRIVATE DEGEN BATTLE</span>
+        <button id="closeBattleBtn" class="btn-mini">ESC</button>
+      </div>
+      <div class="modal-body">
+        <p class="muted" style="font-size:11px;">Challenge friends or Discord/X degens! Everyone trades live Pump.fun coins &amp; Crash for 3 minutes — highest Virtual SOL PnL wins.</p>
+        <button id="btnCreateBattle" class="btn-mega btn-green" style="padding:10px;">⚡ CREATE NEW 3-MIN BATTLE ROOM</button>
+        <div class="ctrl-row" style="margin-top:6px;">
+          <div class="field"><label>OR JOIN EXISTING ROOM CODE</label><input id="inpRoomCode" type="text" placeholder="e.g. DEGEN-4821" /></div>
+          <button id="btnJoinBattle" class="btn-mini" style="align-self:flex-end;padding:9px 14px;">JOIN</button>
+        </div>
       </div>
     </div>
   </div>

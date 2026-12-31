@@ -5,7 +5,7 @@
 <h1 align="center">⚡ PUMP // ARENA</h1>
 
 <p align="center">
-  <strong>Open-Source Live Pump.fun Paper-Trading Arena &amp; Provably Fair Crypto Crash Simulator — Real-Time Solana Firehose (`PumpPortal`) • HMAC-SHA256 Commit-Reveal • Phantom/MetaMask Devnet Wallet Connect</strong>
+  <strong>Open-Source Live Pump.fun Paper-Trading Arena, AI Sniper Bot SDK &amp; Provably Fair Crypto Crash Simulator — Real-Time Solana Firehose (`PumpPortal`) • HMAC-SHA256 Commit-Reveal • 3-Min Battle Rooms • Phantom/MetaMask Devnet</strong>
 </p>
 
 <p align="center">
@@ -39,10 +39,10 @@
 
 ---
 
-## 🖥️ Live Arena Preview
+## 🖥️ Live Arena Preview (Animated v3.0)
 
 <p align="center">
-  <img src="assets/arena_preview.png" alt="PUMP // ARENA Live Interface" width="100%" />
+  <img src="assets/arena_live.gif" alt="PUMP // ARENA v3.0 Live Animated Demo" width="100%" />
 </p>
 
 > **Play right now with zero install:** 👉 **[https://pump-arena.onrender.com/](https://pump-arena.onrender.com/)** *(free-tier cold start takes ~25s on first visit • 100% Virtual SOL play-money simulator, zero real crypto wagered)*.
@@ -67,7 +67,18 @@
 - Once launched, the glowing neon rocket multiplier climbs at **5Hz (`1.00x → 100.00x`)** until it **RUGS** at a cryptographically predetermined crash point.
 - **100% Transparent Commit-Reveal:** Before betting closes, the server publishes **`SHA-256(server_seed)`**. After the round crashes, the server reveals the raw `server_seed`. Click any past round pill (`12.84x`, `4.55x`, `1.00x`) to open the built-in **🔐 FAIR Verifier Modal** and mathematically verify the round was never manipulated.
 
-### 3. 🔌 Web3 Wallet Connect (Phantom Devnet & MetaMask) + Social Layer (Column 3)
+### 3. 🤖 Human vs. AI Sniper Bots & Open-Source Bot SDK (`bots/sniper_bot.py`)
+- Toggle **`🤖 SNIPER: ON`** right inside the top bar to let the built-in AI Momentum Sniper play Crash & Live Pump.fun curves alongside autonomous bots (`🤖 PumpSniper`, `🤖 KellyCrash`, `🤖 RugDodger`) on the Global Leaderboard.
+- **Plug in your own Python bot in 1 command (zero external dependencies):**
+  ```bash
+  python bots/sniper_bot.py --url https://pump-arena.onrender.com --name MyAlphaBot --target 2.25
+  ```
+
+### 4. 🛡️ Live Rug-O-Meter, ☠️ Rug Graveyard & ⚔️ 3-Minute Private Battle Rooms
+- **🛡️ Rug-O-Meter & ☠️ Rug Graveyard:** Real-time drawdown & buy/sell velocity risk score (`LOW` → `CRITICAL RUG`) plus a live graveyard feed of rugged meme coins.
+- **⚔️ 3-Minute Private Battle Rooms (`?room=DEGEN-XXXX`):** Click **`⚔️ BATTLE`** to spin up a private 3-minute paper-trading room, copy the invite link for friends/Discord/X, and battle for the highest Virtual SOL PnL.
+
+### 5. 🔌 Web3 Wallet Connect (Phantom Devnet & MetaMask) + Social Layer (Column 3)
 - Click **`🔌 CONNECT WALLET (DEVNET)`** to connect **Phantom (Solana Devnet)** or **MetaMask** — uses your shortened address on the **Global Leaderboard** & **Live Degen Chat** and displays your live Solana Devnet SOL balance (100% read-only, never requests transactions).
 - **📸 Shareable Flex PnL Cards:** Click **`📸 FLEX`** in the top bar to generate and download a neon **PnL Flex Card PNG** to share on X / Discord.
 - **🔊 Pure Web Audio Synth SFX:** Built-in arcade audio feedback for buys, wins, and rugpulls with zero external audio files.

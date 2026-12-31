@@ -5,12 +5,16 @@
     localStorage.setItem('pump_arena_pid', playerId);
   }
   let playerName = localStorage.getItem('pump_arena_name') || `Degen_${playerId.slice(-4)}`;
+  const urlParams = new URLSearchParams(location.search);
+  let activeRoom = (urlParams.get('room') || '').trim().toUpperCase();
+  let wsConn = null;
 
   const st = {
     crash: null,
     meme: null,
     lastCrashPhase: null,
     lastMemeStatus: null,
+    autoSniper: false,
   };
 
   function toast(msg, isErr = false) {
@@ -99,6 +103,28 @@
 
     if (data.player) {
       document.getElementById('playerBal').textContent = `${Number(data.player.balance).toFixed(2)} SOL`;
+      st.autoSniper = Boolean(data.player.auto_sniper);
+      const snBtn = document.getElementById('btnAutoSniper');
+      if (snBtn) {
+        snBtn.textContent = st.autoSniper ? '🤖 SNIPER: ON' : '🤖 SNIPER: OFF';
+        snBtn.classList.toggle('sniper-on', st.autoSniper);
+      }
+    }
+
+    // 0. 3-MIN BATTLE ROOM BANNER
+    const bBanner = document.getElementById('battleBanner');
+    if (bBanner && data.room) {
+      bBanner.classList.remove('hidden');
+      const r = data.room;
+      document.getElementById('battleCodeLbl').textContent = r.code;
+      const mins = String(Math.floor(r.remaining_sec / 60)).padStart(2, '0');
+      const secs = String(r.remaining_sec % 60).padStart(2, '0');
+      document.getElementById('battleTimerLbl').textContent = r.status === 'LIVE' ? `${mins}:${secs}` : `🏆 WINNER: ${r.winner || 'TIE'}`;
+      document.getElementById('battleStandings').innerHTML = (r.standings || [])
+        .map((s, idx) => `<span class="battle-chip">#${idx + 1} <strong>${s.name}</strong> <span class="${s.battle_pnl >= 0 ? 'green' : 'pink'}">${s.battle_pnl >= 0 ? '+' : ''}${s.battle_pnl.toFixed(2)} SOL</span></span>`)
+        .join('');
+    } else if (bBanner && !activeRoom) {
+      bBanner.classList.add('hidden');
     }
 
     // 1. CRASH
@@ -213,9 +239,21 @@
 
       document.getElementById('memeMc').textContent = `$${m.mc_k.toFixed(1)}K`;
       document.getElementById('memeAth').textContent = `$${m.ath_mc_k.toFixed(1)}K`;
-      document.getElementById('memeRisk').textContent = `${m.rug_risk}%`;
+      const rm = m.rug_meter || { score: m.rug_risk, label: 'RISK', color: 'pink', dd_pct: 0 };
+      const riskEl = document.getElementById('memeRisk');
+      riskEl.textContent = `${rm.score}% • ${rm.label}`;
+      riskEl.className = rm.color;
       document.getElementById('memeCurvePct').textContent = `${m.curve_pct.toFixed(1)}%`;
       document.getElementById('memeCurveFill').style.width = `${Math.min(100, m.curve_pct)}%`;
+
+      const gy = document.getElementById('rugGraveyard');
+      if (gy && m.graveyard) {
+        gy.innerHTML =
+          '<span class="pink" style="font-size:10px;font-weight:800;">☠️ RUG GRAVEYARD:</span> ' +
+          m.graveyard
+            .map((g) => `<span class="hist-pill low" title="Peak ATH $${g.ath_k}K">${g.ticker} ${g.drop_pct}%</span>`)
+            .join('');
+      }
 
       const pnlEl = document.getElementById('memeMyPnl');
       if (m.my_position) {
@@ -274,12 +312,16 @@
   }
 
   function connectWS() {
+    if (wsConn) { try { wsConn.close(); } catch (_) {} }
     const proto = location.protocol === 'https:' ? 'wss' : 'ws';
-    const ws = new WebSocket(`${proto}://${location.host}/ws/arena?player_id=${encodeURIComponent(playerId)}`);
+    const roomQ = activeRoom ? `&room=${encodeURIComponent(activeRoom)}` : '';
+    const ws = new WebSocket(`${proto}://${location.host}/ws/arena?player_id=${encodeURIComponent(playerId)}${roomQ}`);
+    wsConn = ws;
     const badge = document.getElementById('wsBadge');
     ws.onopen = () => { badge.textContent = 'LIVE'; badge.className = 'badge badge-green'; };
     ws.onmessage = (ev) => { try { renderState(JSON.parse(ev.data)); } catch (_) {} };
     ws.onclose = () => {
+      if (wsConn !== ws) return;
       badge.textContent = 'RECONNECT';
       badge.className = 'badge badge-pink';
       setTimeout(connectWS, 2000);
@@ -447,6 +489,65 @@
     document.getElementById('btnSendChat').addEventListener('click', sendChat);
     document.getElementById('chatInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') sendChat(); });
 
+    // Auto-Sniper Bot Toggle
+    document.getElementById('btnAutoSniper').addEventListener('click', async () => {
+      const next = !st.autoSniper;
+      const r = await fetch('/api/player/sniper', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ player_id: playerId, enabled: next }),
+      });
+      const d = await r.json();
+      if (d.ok) {
+        ArenaSFX.play('buy');
+        toast(d.auto_sniper ? '🤖 AI Auto-Sniper ACTIVATED!' : '🤖 AI Auto-Sniper paused.');
+      }
+    });
+
+    // 3-Minute Battle Rooms Modal
+    const bModal = document.getElementById('battleModal');
+    document.getElementById('btnBattleModal').addEventListener('click', () => bModal.classList.remove('hidden'));
+    document.getElementById('closeBattleBtn').addEventListener('click', () => bModal.classList.add('hidden'));
+
+    const enterRoom = (code) => {
+      activeRoom = code.toUpperCase();
+      const url = `${location.origin}${location.pathname}?room=${encodeURIComponent(activeRoom)}`;
+      history.replaceState(null, '', `?room=${encodeURIComponent(activeRoom)}`);
+      bModal.classList.add('hidden');
+      connectWS();
+      navigator.clipboard?.writeText(url).catch(() => {});
+      toast(`⚔️ Joined ${activeRoom}! Invite link copied.`);
+    };
+
+    document.getElementById('btnCreateBattle').addEventListener('click', async () => {
+      const r = await fetch('/api/room/create', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ player_id: playerId, name: playerName }),
+      });
+      const d = await r.json();
+      if (d.ok) { ArenaSFX.play('win'); enterRoom(d.code); }
+    });
+
+    document.getElementById('btnJoinBattle').addEventListener('click', async () => {
+      const code = document.getElementById('inpRoomCode').value.trim().toUpperCase();
+      if (!code) return;
+      const r = await fetch('/api/room/join', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ room_code: code, player_id: playerId, name: playerName }),
+      });
+      const d = await r.json();
+      if (d.ok) { ArenaSFX.play('buy'); enterRoom(d.code); }
+      else toast(d.error || 'Room not found', true);
+    });
+
+    document.getElementById('btnCopyRoomLink').addEventListener('click', () => {
+      const url = `${location.origin}${location.pathname}?room=${encodeURIComponent(activeRoom)}`;
+      navigator.clipboard?.writeText(url).catch(() => {});
+      toast('📋 Battle Invite URL copied!');
+    });
+
     // Sound toggle & Flex Card
     document.getElementById('btnFlexCard').addEventListener('click', downloadFlexCard);
     const sBtn = document.getElementById('btnSound');
@@ -538,9 +639,16 @@
     });
   }
 
-  document.addEventListener('DOMContentLoaded', () => {
+  document.addEventListener('DOMContentLoaded', async () => {
     bindUI();
-    initPlayer();
+    await initPlayer();
+    if (activeRoom) {
+      await fetch('/api/room/join', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ room_code: activeRoom, player_id: playerId, name: playerName }),
+      }).catch(() => {});
+    }
     connectWS();
   });
 })();

@@ -65,13 +65,29 @@ class VerifyReq(BaseModel):
     nonce: int
 
 
+class SniperToggleReq(BaseModel):
+    player_id: str
+    enabled: bool
+
+
+class RoomCreateReq(BaseModel):
+    player_id: str
+    name: str = ""
+
+
+class RoomJoinReq(BaseModel):
+    room_code: str
+    player_id: str
+    name: str = ""
+
+
 class Hub:
     def __init__(self) -> None:
-        self.clients: Dict[WebSocket, str] = {}
+        self.clients: Dict[WebSocket, Dict[str, str]] = {}
 
-    async def connect(self, ws: WebSocket, player_id: str) -> None:
+    async def connect(self, ws: WebSocket, player_id: str, room_code: str = "") -> None:
         await ws.accept()
-        self.clients[ws] = player_id
+        self.clients[ws] = {"player_id": player_id, "room_code": room_code}
 
     def disconnect(self, ws: WebSocket) -> None:
         self.clients.pop(ws, None)
@@ -80,9 +96,9 @@ class Hub:
         if not self.clients:
             return
         dead = []
-        for ws, pid in list(self.clients.items()):
+        for ws, meta in list(self.clients.items()):
             try:
-                snap = engine.get_snapshot(pid)
+                snap = engine.get_snapshot(meta["player_id"], meta.get("room_code") or None)
                 await ws.send_text(json.dumps(snap))
             except Exception:
                 dead.append(ws)
@@ -115,7 +131,7 @@ async def lifespan(_app: FastAPI):
         task2.cancel()
 
 
-app = FastAPI(title="PUMP // ARENA — Provably Fair Crypto Simulator", version="1.0.0", lifespan=lifespan)
+app = FastAPI(title="PUMP // ARENA v3.0 — Live Pump.fun Paper-Trading & AI Bot Arena", version="3.0.0", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -176,10 +192,30 @@ async def api_verify(req: VerifyReq) -> Dict[str, Any]:
     return ProvablyFair.verify_round(req.server_seed, req.server_seed_hash, req.client_seed, req.nonce)
 
 
+@app.post("/api/player/sniper")
+async def api_player_sniper(req: SniperToggleReq) -> Dict[str, Any]:
+    return engine.toggle_auto_sniper(req.player_id, req.enabled)
+
+
+@app.post("/api/room/create")
+async def api_room_create(req: RoomCreateReq) -> Dict[str, Any]:
+    return engine.create_battle_room(req.player_id, req.name)
+
+
+@app.post("/api/room/join")
+async def api_room_join(req: RoomJoinReq) -> Dict[str, Any]:
+    return engine.join_battle_room(req.room_code, req.player_id, req.name)
+
+
+@app.get("/api/state")
+async def api_state(player_id: str = "guest", room: str = "") -> Dict[str, Any]:
+    return engine.get_snapshot(player_id, room or None)
+
+
 @app.websocket("/ws/arena")
-async def ws_arena(websocket: WebSocket, player_id: str = "guest") -> None:
+async def ws_arena(websocket: WebSocket, player_id: str = "guest", room: str = "") -> None:
     engine.ensure_player(player_id)
-    await hub.connect(websocket, player_id)
+    await hub.connect(websocket, player_id, room)
     try:
         while True:
             await websocket.receive_text()

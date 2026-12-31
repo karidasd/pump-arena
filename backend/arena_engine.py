@@ -58,19 +58,27 @@ class PumpArenaEngine:
         self.meme_positions: Dict[str, Dict[str, Any]] = {}  # player_id -> {tokens, cost_sol}
         self._launch_new_meme()
 
-        # Live tape & chat
+        # Live tape, graveyard, battle rooms & chat
         self.tape: List[Dict[str, Any]] = []
+        self.rug_graveyard: List[Dict[str, Any]] = [
+            {"ticker": "$ELONRUG", "ath_k": 44.2, "drop_pct": -96.4, "ts": int(time.time()) - 180},
+            {"ticker": "$SAFEMOON2", "ath_k": 28.9, "drop_pct": -91.2, "ts": int(time.time()) - 95},
+        ]
+        self.battle_rooms: Dict[str, Dict[str, Any]] = {}
         self.chat: List[Dict[str, Any]] = [
-            {"user": "SYSTEM", "text": "Welcome to PUMP // ARENA! 100% Free Play-Money Simulator (Virtual SOL).", "ts": int(time.time()), "is_sys": True}
+            {"user": "SYSTEM", "text": "Welcome to PUMP // ARENA v3.0! AI Sniper Bots, Rug-O-Meter & 3-Min Battle Rooms LIVE.", "ts": int(time.time()), "is_sys": True}
         ]
         self._last_whale_ts = time.time()
+        self._last_bot_tick = time.time()
+        self._recent_buys = 1
+        self._recent_sells = 1
 
     def _seed_demo_leaderboard(self) -> None:
         demos = [
+            ("bot_sniper", "🤖 PumpSniper", 38.40, 28.40),
+            ("bot_kelly", "🤖 KellyCrash", 29.15, 19.15),
+            ("bot_dodger", "🤖 RugDodger", 22.80, 12.80),
             ("demo_whale", "0xWhale", 48.60, 38.60),
-            ("demo_wolf", "QuantWolf", 31.25, 21.25),
-            ("demo_sniper", "SolSniper", 24.80, 14.80),
-            ("demo_bull", "DiamondPaws", 19.40, 9.40),
         ]
         for pid, name, bal, pnl in demos:
             self.players[pid] = {
@@ -80,6 +88,7 @@ class PumpArenaEngine:
                 "total_pnl": pnl,
                 "wins": random.randint(4, 15),
                 "is_bot": True,
+                "auto_sniper": pid.startswith("bot_"),
             }
 
     def ensure_player(self, player_id: str, name: Optional[str] = None) -> Dict[str, Any]:
@@ -93,10 +102,70 @@ class PumpArenaEngine:
                 "total_pnl": 0.00,
                 "wins": 0,
                 "is_bot": False,
+                "auto_sniper": False,
             }
         elif name:
             self.players[pid]["name"] = name.strip()[:18]
         return self.players[pid]
+
+    def toggle_auto_sniper(self, player_id: str, enabled: bool) -> Dict[str, Any]:
+        p = self.ensure_player(player_id)
+        p["auto_sniper"] = bool(enabled)
+        state_lbl = "ENABLED 🤖" if p["auto_sniper"] else "DISABLED"
+        self._push_tape("BOT", p["name"], f"AI Auto-Sniper {state_lbl}", "cyan")
+        return {"ok": True, "auto_sniper": p["auto_sniper"]}
+
+    # ---------- 3-MINUTE PRIVATE BATTLE ROOMS ----------
+
+    def create_battle_room(self, player_id: str, name: str = "") -> Dict[str, Any]:
+        p = self.ensure_player(player_id, name or None)
+        code = f"DEGEN-{random.randint(1000, 9999)}"
+        now = time.time()
+        self.battle_rooms[code] = {
+            "code": code,
+            "created_at": now,
+            "ends_at": now + 180.0,
+            "participants": {
+                player_id: {"name": p["name"], "start_bal": p["balance"]}
+            },
+        }
+        self._push_tape("BATTLE", p["name"], f"⚔️ Created 3-Min Battle Room {code}!", "amber")
+        return {"ok": True, "code": code, "ends_at": self.battle_rooms[code]["ends_at"]}
+
+    def join_battle_room(self, room_code: str, player_id: str, name: str = "") -> Dict[str, Any]:
+        code = (room_code or "").strip().upper()
+        room = self.battle_rooms.get(code)
+        if not room:
+            return {"ok": False, "error": f"Room {code} not found."}
+        p = self.ensure_player(player_id, name or None)
+        if player_id not in room["participants"]:
+            room["participants"][player_id] = {"name": p["name"], "start_bal": p["balance"]}
+            self._push_tape("BATTLE", p["name"], f"⚔️ Joined Battle Room {code}!", "cyan")
+        return {"ok": True, "code": code}
+
+    def _get_room_view(self, room_code: Optional[str]) -> Optional[Dict[str, Any]]:
+        if not room_code:
+            return None
+        code = room_code.strip().upper()
+        room = self.battle_rooms.get(code)
+        if not room:
+            return None
+        now = time.time()
+        rem = max(0, int(room["ends_at"] - now))
+        standings = []
+        for pid, meta in room["participants"].items():
+            p = self.players.get(pid)
+            if p:
+                bpnl = round(p["balance"] - meta["start_bal"], 2)
+                standings.append({"id": pid, "name": p["name"], "balance": p["balance"], "battle_pnl": bpnl})
+        standings.sort(key=lambda x: x["battle_pnl"], reverse=True)
+        return {
+            "code": code,
+            "remaining_sec": rem,
+            "status": "LIVE" if rem > 0 else "FINISHED",
+            "standings": standings[:8],
+            "winner": standings[0]["name"] if standings and rem == 0 else None,
+        }
 
     def faucet_refill(self, player_id: str) -> Dict[str, Any]:
         p = self.ensure_player(player_id)
@@ -285,8 +354,22 @@ class PumpArenaEngine:
                 tk["points"].pop(0)
 
             sol_amt = float(data["sol_amount"])
+            side = data["side"]
+            if side == "BUY":
+                self._recent_buys += 1
+            else:
+                self._recent_sells += 1
+            # Detect real Pump.fun severe rug drawdown (>55% from ATH) for Graveyard
+            if dd_ratio >= 0.55 and tk["ath_mc_k"] >= 8.0:
+                if not any(g["ticker"] == tk["ticker"] for g in self.rug_graveyard[:5]):
+                    self.rug_graveyard.insert(0, {
+                        "ticker": tk["ticker"],
+                        "ath_k": round(tk["ath_mc_k"], 1),
+                        "drop_pct": round(-dd_ratio * 100.0, 1),
+                        "ts": int(time.time()),
+                    })
+                    self.rug_graveyard = self.rug_graveyard[:10]
             if sol_amt >= 0.25:
-                side = data["side"]
                 col = "green" if side == "BUY" else "red"
                 icon = "🐋" if sol_amt >= 1.5 else ("🟢" if side == "BUY" else "🔴")
                 self._push_tape(side, data["trader"], f"{icon} {side} {sol_amt:.2f} SOL {tk['ticker']} (${mc_k:.1f}K)", col)
@@ -454,17 +537,74 @@ class PumpArenaEngine:
                     p["total_pnl"] = round(p["total_pnl"] - pos["cost_sol"], 2)
             self.meme_positions = {}
             self.meme_history.insert(0, {"ticker": tk["ticker"], "result": "RUGGED 💀", "ath": tk["ath_mc_k"]})
+            self.rug_graveyard.insert(0, {
+                "ticker": tk["ticker"],
+                "ath_k": round(tk["ath_mc_k"], 1),
+                "drop_pct": -98.5,
+                "ts": int(time.time()),
+            })
+            self.rug_graveyard = self.rug_graveyard[:10]
             self._push_tape("RUG", tk["ticker"], "💀 DEV RUGGED LIQUIDITY! (-99%)", "red")
 
         if len(self.meme_history) > 10:
             self.meme_history.pop()
 
+    def _tick_ai_bots(self, now: float) -> None:
+        """Autonomous AI Sniper Bots (built-in bots + any human with Auto-Sniper enabled)."""
+        if (now - self._last_bot_tick) < 1.6:
+            return
+        self._last_bot_tick = now
+
+        for pid, p in list(self.players.items()):
+            if not p.get("auto_sniper"):
+                continue
+            # Refill demo bots if low
+            if p.get("is_bot") and p["balance"] < 3.0:
+                p["balance"] = round(p["balance"] + 10.0, 2)
+
+            # 1. Crash strategy (disciplined Kelly-style auto-cashout 1.6x - 2.8x)
+            if self.crash_phase == "BETTING" and pid not in self.crash_bets and p["balance"] >= 1.0:
+                if random.random() < (0.85 if not p.get("is_bot") else 0.55):
+                    stake = round(min(2.0, max(0.5, p["balance"] * 0.08)), 2)
+                    target = round(random.uniform(1.55, 2.65), 2)
+                    self.place_crash_bet(pid, p["name"], stake, target)
+
+            # 2. Meme Bonding Curve strategy (buy low rug_risk, take profit +30% or cut on high risk)
+            tk = self.meme_token
+            if tk["status"] == "LIVE":
+                pos = self.meme_positions.get(pid)
+                if not pos and tk["rug_risk"] <= 48 and p["balance"] >= 1.0 and random.random() < 0.35:
+                    self.buy_meme(pid, p["name"], round(min(1.0, p["balance"] * 0.08), 2))
+                elif pos:
+                    val = pos["tokens"] * tk["mc_k"]
+                    roi = (val - pos["cost_sol"]) / max(0.01, pos["cost_sol"])
+                    if roi >= 0.28 or tk["rug_risk"] >= 72 or roi <= -0.25:
+                        self.sell_meme(pid, 1.0)
+
+    def _compute_rug_meter(self) -> Dict[str, Any]:
+        tk = self.meme_token
+        ath = max(0.1, float(tk.get("ath_mc_k") or 1.0))
+        mc = float(tk.get("mc_k") or 1.0)
+        dd_pct = round(max(0.0, (1.0 - mc / ath) * 100.0), 1)
+        bs_ratio = round(self._recent_buys / max(1, self._recent_sells), 2)
+        score = int(tk.get("rug_risk", 30))
+        if score >= 75:
+            label, color = "CRITICAL RUG", "pink"
+        elif score >= 52:
+            label, color = "HIGH RISK", "amber"
+        elif score >= 32:
+            label, color = "MODERATE", "cyan"
+        else:
+            label, color = "LOW RISK", "green"
+        return {"score": score, "label": label, "color": color, "dd_pct": dd_pct, "bs_ratio": bs_ratio}
+
     def step(self) -> None:
         now = time.time()
         self._tick_crash(now)
         self._tick_meme(now)
+        self._tick_ai_bots(now)
 
-    def get_snapshot(self, player_id: Optional[str] = None) -> Dict[str, Any]:
+    def get_snapshot(self, player_id: Optional[str] = None, room_code: Optional[str] = None) -> Dict[str, Any]:
         now = time.time()
         countdown = max(0.0, round(5.5 - (now - self.crash_phase_start), 1)) if self.crash_phase == "BETTING" else 0.0
         leaderboard = sorted(self.players.values(), key=lambda x: x["balance"], reverse=True)[:10]
@@ -499,12 +639,15 @@ class PumpArenaEngine:
                 "live_launches": self.pumpfun_launches[:8],
                 "pumpfun_connected": self.pumpfun_connected,
                 "my_position": meme_pos_view,
+                "rug_meter": self._compute_rug_meter(),
+                "graveyard": self.rug_graveyard[:6],
             },
             "tape": self.tape[:18],
             "chat": self.chat[-25:],
             "leaderboard": [
-                {"name": x["name"], "balance": x["balance"], "pnl": x["total_pnl"], "wins": x["wins"]}
+                {"name": x["name"], "balance": x["balance"], "pnl": x["total_pnl"], "wins": x["wins"], "is_bot": bool(x.get("is_bot"))}
                 for x in leaderboard
             ],
             "player": player_data,
+            "room": self._get_room_view(room_code),
         }
