@@ -1,0 +1,9 @@
+services:
+  pump-arena:
+    build: .
+    container_name: pump-arena
+    ports:
+      - "8098:8098"
+    environment:
+      - PORT=8098
+    restart: unless-stopped
