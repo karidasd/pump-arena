@@ -28,6 +28,10 @@
     <img src="https://img.shields.io/badge/%F0%9F%9A%80%20PLAY%20LIVE%20ARENA-OPEN%20NOW-00ff88?style=for-the-badge" alt="Play Live Arena" />
   </a>
   &nbsp;
+  <a href="https://github.com/karidasd/pump-arena/blob/main/docs/PUMP_ARENA_MANUAL.pdf">
+    <img src="https://img.shields.io/badge/%F0%9F%93%98%2010--PAGE%20MANUAL-READ%20PDF-00e5ff?style=for-the-badge" alt="Read 10-Page PDF Manual" />
+  </a>
+  &nbsp;
   <a href="https://render.com/deploy?repo=https://github.com/karidasd/pump-arena">
     <img src="https://render.com/images/deploy-to-render-button.svg" alt="Deploy to Render" />
   </a>
@@ -42,6 +46,8 @@
 </p>
 
 > **Play right now with zero install:** 👉 **[https://pump-arena.onrender.com/](https://pump-arena.onrender.com/)** *(free-tier cold start takes ~25s on first visit • 100% Virtual SOL play-money simulator, zero real crypto wagered)*.
+>
+> **📘 Official 10-Page Handbook:** 👉 **[Download / Read `PUMP_ARENA_MANUAL.pdf`](docs/PUMP_ARENA_MANUAL.pdf)** — full operational & technical manual covering Live Pump.fun trading, HMAC-SHA256 Provably Fair verification, Phantom/MetaMask Devnet setup, risk survival rules, architecture, and REST/WebSocket API reference.
 
 ---
 
