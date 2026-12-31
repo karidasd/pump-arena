@@ -1,0 +1,412 @@
+import math
+import random
+import time
+from typing import Any, Dict, List, Optional
+
+from backend.provably_fair import ProvablyFair
+
+MEME_POOL = [
+    {"ticker": "$PEPEGPT", "name": "Pepe Neural AI", "emoji": "🐸", "tagline": "Zero utility. Infinite vibes."},
+    {"ticker": "$GOLDWIF", "name": "Gold Wif Hat", "emoji": "🥇", "tagline": "XAUUSD meets Solana degens."},
+    {"ticker": "$QUANTCAT", "name": "Quant Cat", "emoji": "🐱", "tagline": "Backtested on 9 lives."},
+    {"ticker": "$RUGAI", "name": "RugProof Agent", "emoji": "🤖", "tagline": "Definitely not a rug (maybe)."},
+    {"ticker": "$SOLBULL", "name": "Cyber Bull 9000", "emoji": "🐂", "tagline": "Only up until it isn't."},
+    {"ticker": "$DEGENX", "name": "Degen Index", "emoji": "⚡", "tagline": "100x or McDonalds."},
+    {"ticker": "$MOONDOG", "name": "Orbital Shiba", "emoji": "🐕", "tagline": "Bonding curve to Mars."},
+    {"ticker": "$FEDPRINT", "name": "Powell Printer", "emoji": "🖨️", "tagline": "Brrr on Solana speed."},
+]
+
+BOT_HANDLES = [
+    "0xWhale", "SolSniper", "DegenKing", "ApeLord", "QuantWolf",
+    "JitoNinja", "PaperHands", "DiamondPaws", "MoonBoy", "RugSurvivor",
+]
+
+
+class PumpArenaEngine:
+    """
+    Real-time multiplayer simulator engine powering:
+      1. PUMP CRASH (Provably Fair HMAC-SHA256 multiplier game)
+      2. MEME BONDING CURVE ARENA (Pump.fun-style live token launches)
+      3. Virtual SOL Players, Live Whale Tape, Leaderboard & Chat
+    """
+
+    def __init__(self) -> None:
+        self.client_seed = "pump-arena-public-seed-2026"
+        self.nonce = 1
+
+        # Players: player_id -> dict
+        self.players: Dict[str, Dict[str, Any]] = {}
+        self._seed_demo_leaderboard()
+
+        # Crash state
+        self.crash_phase = "BETTING"  # BETTING | RUNNING | CRASHED
+        self.crash_phase_start = time.time()
+        self.crash_server_seed = ProvablyFair.generate_server_seed()
+        self.crash_seed_hash = ProvablyFair.hash_seed(self.crash_server_seed)
+        self.crash_target = ProvablyFair.compute_crash_point(self.crash_server_seed, self.client_seed, self.nonce)
+        self.crash_mult = 1.00
+        self.crash_curve: List[Dict[str, float]] = []
+        self.crash_bets: Dict[str, Dict[str, Any]] = {}
+        self.crash_history: List[Dict[str, Any]] = []
+
+        # Meme Bonding Curve state
+        self.meme_round = 0
+        self.meme_token: Dict[str, Any] = {}
+        self.meme_history: List[Dict[str, Any]] = []
+        self.meme_positions: Dict[str, Dict[str, Any]] = {}  # player_id -> {tokens, cost_sol}
+        self._launch_new_meme()
+
+        # Live tape & chat
+        self.tape: List[Dict[str, Any]] = []
+        self.chat: List[Dict[str, Any]] = [
+            {"user": "SYSTEM", "text": "Welcome to PUMP // ARENA! 100% Free Play-Money Simulator (Virtual SOL).", "ts": int(time.time()), "is_sys": True}
+        ]
+        self._last_whale_ts = time.time()
+
+    def _seed_demo_leaderboard(self) -> None:
+        demos = [
+            ("demo_whale", "0xWhale", 48.60, 38.60),
+            ("demo_wolf", "QuantWolf", 31.25, 21.25),
+            ("demo_sniper", "SolSniper", 24.80, 14.80),
+            ("demo_bull", "DiamondPaws", 19.40, 9.40),
+        ]
+        for pid, name, bal, pnl in demos:
+            self.players[pid] = {
+                "id": pid,
+                "name": name,
+                "balance": bal,
+                "total_pnl": pnl,
+                "wins": random.randint(4, 15),
+                "is_bot": True,
+            }
+
+    def ensure_player(self, player_id: str, name: Optional[str] = None) -> Dict[str, Any]:
+        pid = (player_id or "guest").strip()[:32]
+        if pid not in self.players:
+            clean_name = (name or f"Degen_{pid[-4:]}").strip()[:18]
+            self.players[pid] = {
+                "id": pid,
+                "name": clean_name,
+                "balance": 10.00,
+                "total_pnl": 0.00,
+                "wins": 0,
+                "is_bot": False,
+            }
+        elif name:
+            self.players[pid]["name"] = name.strip()[:18]
+        return self.players[pid]
+
+    def faucet_refill(self, player_id: str) -> Dict[str, Any]:
+        p = self.ensure_player(player_id)
+        if p["balance"] >= 5.0:
+            return {"ok": False, "error": "Refill available when balance is below 5.00 SOL."}
+        p["balance"] = round(p["balance"] + 10.0, 2)
+        return {"ok": True, "balance": p["balance"], "message": "+10.00 Virtual SOL added!"}
+
+    def _push_tape(self, kind: str, user: str, text: str, color: str) -> None:
+        self.tape.insert(0, {"kind": kind, "user": user, "text": text, "color": color, "ts": int(time.time())})
+        if len(self.tape) > 28:
+            self.tape.pop()
+
+    def add_chat(self, player_id: str, name: str, text: str) -> Dict[str, Any]:
+        p = self.ensure_player(player_id, name)
+        clean = text.strip()[:140]
+        if not clean:
+            return {"ok": False}
+        self.chat.append({"user": p["name"], "text": clean, "ts": int(time.time()), "is_sys": False})
+        if len(self.chat) > 40:
+            self.chat.pop(0)
+        return {"ok": True}
+
+    # ---------- CRASH ENGINE ----------
+
+    def place_crash_bet(self, player_id: str, name: str, amount: float, auto_cashout: float = 0.0) -> Dict[str, Any]:
+        p = self.ensure_player(player_id, name)
+        if self.crash_phase != "BETTING":
+            return {"ok": False, "error": "Wait for next round betting window (5s)."}
+        if player_id in self.crash_bets:
+            return {"ok": False, "error": "Bet already placed for this round."}
+        amt = round(max(0.10, min(float(amount), 100.0)), 2)
+        if amt > p["balance"]:
+            return {"ok": False, "error": "Insufficient Virtual SOL. Use FREE REFILL!"}
+
+        p["balance"] = round(p["balance"] - amt, 2)
+        self.crash_bets[player_id] = {
+            "player_id": player_id,
+            "name": p["name"],
+            "amount": amt,
+            "auto_cashout": round(float(auto_cashout), 2) if auto_cashout and auto_cashout >= 1.1 else 0.0,
+            "cashed_out": False,
+            "cashout_mult": 0.0,
+            "payout": 0.0,
+        }
+        self._push_tape("CRASH", p["name"], f"BET {amt:.2f} SOL on Crash #{self.nonce}", "amber")
+        return {"ok": True, "balance": p["balance"], "bet": self.crash_bets[player_id]}
+
+    def cashout_crash(self, player_id: str) -> Dict[str, Any]:
+        if self.crash_phase != "RUNNING":
+            return {"ok": False, "error": "Round is not running."}
+        bet = self.crash_bets.get(player_id)
+        if not bet or bet["cashed_out"]:
+            return {"ok": False, "error": "No active bet to cash out."}
+        return self._settle_cashout(bet, self.crash_mult)
+
+    def _settle_cashout(self, bet: Dict[str, Any], mult: float) -> Dict[str, Any]:
+        bet["cashed_out"] = True
+        bet["cashout_mult"] = round(mult, 2)
+        payout = round(bet["amount"] * bet["cashout_mult"], 2)
+        profit = round(payout - bet["amount"], 2)
+        bet["payout"] = payout
+        p = self.players.get(bet["player_id"])
+        if p:
+            p["balance"] = round(p["balance"] + payout, 2)
+            p["total_pnl"] = round(p["total_pnl"] + profit, 2)
+            p["wins"] += 1
+        self._push_tape("WIN", bet["name"], f"CASHED OUT {bet['cashout_mult']:.2f}x (+{profit:.2f} SOL)", "green")
+        return {"ok": True, "payout": payout, "profit": profit, "mult": bet["cashout_mult"]}
+
+    def _tick_crash(self, now: float) -> None:
+        elapsed = now - self.crash_phase_start
+        if self.crash_phase == "BETTING":
+            if elapsed >= 5.5:
+                self.crash_phase = "RUNNING"
+                self.crash_phase_start = now
+                self.crash_mult = 1.00
+                self.crash_curve = [{"t": 0.0, "m": 1.00}]
+        elif self.crash_phase == "RUNNING":
+            # Smooth exponential multiplier curve: e^(0.085 * t)
+            self.crash_mult = round(math.exp(0.088 * elapsed), 2)
+            self.crash_curve.append({"t": round(elapsed, 2), "m": self.crash_mult})
+            if len(self.crash_curve) > 300:
+                self.crash_curve.pop(0)
+
+            # Auto-cashout checks
+            for bet in self.crash_bets.values():
+                if not bet["cashed_out"] and bet["auto_cashout"] >= 1.1 and self.crash_mult >= bet["auto_cashout"]:
+                    if bet["auto_cashout"] <= self.crash_target:
+                        self._settle_cashout(bet, bet["auto_cashout"])
+
+            if self.crash_mult >= self.crash_target:
+                self.crash_mult = self.crash_target
+                self.crash_phase = "CRASHED"
+                self.crash_phase_start = now
+                # Record losses for un-cashed bets
+                for bet in self.crash_bets.values():
+                    if not bet["cashed_out"]:
+                        p = self.players.get(bet["player_id"])
+                        if p:
+                            p["total_pnl"] = round(p["total_pnl"] - bet["amount"], 2)
+                self.crash_history.insert(
+                    0,
+                    {
+                        "nonce": self.nonce,
+                        "crash_point": self.crash_target,
+                        "server_seed": self.crash_server_seed,
+                        "server_seed_hash": self.crash_seed_hash,
+                        "client_seed": self.client_seed,
+                    },
+                )
+                if len(self.crash_history) > 18:
+                    self.crash_history.pop()
+                self._push_tape("RUG", "CRASH", f"Round #{self.nonce} RUGGED @ {self.crash_target:.2f}x", "red")
+        elif self.crash_phase == "CRASHED":
+            if elapsed >= 3.5:
+                # Start fresh Provably Fair round
+                self.nonce += 1
+                self.crash_server_seed = ProvablyFair.generate_server_seed()
+                self.crash_seed_hash = ProvablyFair.hash_seed(self.crash_server_seed)
+                self.crash_target = ProvablyFair.compute_crash_point(self.crash_server_seed, self.client_seed, self.nonce)
+                self.crash_mult = 1.00
+                self.crash_curve = []
+                self.crash_bets = {}
+                self.crash_phase = "BETTING"
+                self.crash_phase_start = now
+
+    # ---------- MEME BONDING CURVE ARENA ----------
+
+    def _launch_new_meme(self) -> None:
+        self.meme_round += 1
+        meta = random.choice(MEME_POOL)
+        self.meme_positions = {}
+        start_mc = round(random.uniform(4.2, 6.8), 2)  # $K market cap
+        self.meme_token = {
+            "round": self.meme_round,
+            "ticker": meta["ticker"],
+            "name": meta["name"],
+            "emoji": meta["emoji"],
+            "tagline": meta["tagline"],
+            "status": "LIVE",  # LIVE | GRADUATED | RUGGED
+            "mc_k": start_mc,
+            "start_mc_k": start_mc,
+            "ath_mc_k": start_mc,
+            "curve_pct": round((start_mc / 69.0) * 100.0, 1),
+            "rug_risk": random.randint(18, 42),
+            "started_at": time.time(),
+            "ended_at": 0.0,
+            "points": [{"t": 0.0, "mc": start_mc}],
+        }
+
+    def buy_meme(self, player_id: str, name: str, sol_amount: float) -> Dict[str, Any]:
+        p = self.ensure_player(player_id, name)
+        if self.meme_token["status"] != "LIVE":
+            return {"ok": False, "error": "Token round ended. New meme launching in seconds!"}
+        amt = round(max(0.10, min(float(sol_amount), 50.0)), 2)
+        if amt > p["balance"]:
+            return {"ok": False, "error": "Insufficient Virtual SOL. Click FREE REFILL!"}
+
+        p["balance"] = round(p["balance"] - amt, 2)
+        mc = self.meme_token["mc_k"]
+        tokens = amt / max(0.5, mc)
+        pos = self.meme_positions.get(player_id, {"tokens": 0.0, "cost_sol": 0.0})
+        pos["tokens"] += tokens
+        pos["cost_sol"] = round(pos["cost_sol"] + amt, 2)
+        self.meme_positions[player_id] = pos
+
+        # Player buy pushes bonding curve up!
+        self.meme_token["mc_k"] = round(mc + amt * random.uniform(0.9, 1.5), 2)
+        self._push_tape("BUY", p["name"], f"BOUGHT {amt:.2f} SOL of {self.meme_token['ticker']} @ ${mc:.1f}K", "green")
+        return {"ok": True, "balance": p["balance"]}
+
+    def sell_meme(self, player_id: str, fraction: float = 1.0) -> Dict[str, Any]:
+        p = self.ensure_player(player_id)
+        if self.meme_token["status"] != "LIVE":
+            return {"ok": False, "error": "Cannot sell after rug/graduation."}
+        pos = self.meme_positions.get(player_id)
+        if not pos or pos["tokens"] <= 0:
+            return {"ok": False, "error": "No tokens held in this meme coin."}
+        frac = max(0.1, min(1.0, float(fraction)))
+        sell_tokens = pos["tokens"] * frac
+        mc = self.meme_token["mc_k"]
+        sol_out = round(sell_tokens * mc, 2)
+        cost_portion = round(pos["cost_sol"] * frac, 2)
+        profit = round(sol_out - cost_portion, 2)
+
+        pos["tokens"] -= sell_tokens
+        pos["cost_sol"] = round(max(0.0, pos["cost_sol"] - cost_portion), 2)
+        if pos["tokens"] <= 1e-6:
+            del self.meme_positions[player_id]
+
+        p["balance"] = round(p["balance"] + sol_out, 2)
+        p["total_pnl"] = round(p["total_pnl"] + profit, 2)
+        if profit > 0:
+            p["wins"] += 1
+
+        self.meme_token["mc_k"] = round(max(1.5, mc - sol_out * 0.65), 2)
+        self._push_tape("SELL", p["name"], f"SOLD {self.meme_token['ticker']} for {sol_out:.2f} SOL ({profit:+.2f})", "amber")
+        return {"ok": True, "balance": p["balance"], "sol_out": sol_out, "profit": profit}
+
+    def _tick_meme(self, now: float) -> None:
+        tk = self.meme_token
+        if tk["status"] != "LIVE":
+            if (now - tk["ended_at"]) >= 4.5:
+                self._launch_new_meme()
+            return
+
+        age = now - tk["started_at"]
+        # Random simulated orderflow on bonding curve
+        drift = random.gauss(0.32, 1.45)
+        if random.random() < 0.08:
+            # Whale pump!
+            pump = round(random.uniform(2.5, 6.5), 2)
+            drift += pump
+            if (now - self._last_whale_ts) > 2.2:
+                self._last_whale_ts = now
+                self._push_tape("WHALE", random.choice(BOT_HANDLES), f"🐋 APE {pump/1.5:.1f} SOL into {tk['ticker']}!", "cyan")
+        elif random.random() < 0.06:
+            # Jeet dump!
+            dump = round(random.uniform(2.0, 5.2), 2)
+            drift -= dump
+            if (now - self._last_whale_ts) > 2.2:
+                self._last_whale_ts = now
+                self._push_tape("DUMP", random.choice(BOT_HANDLES), f"🤡 JEET dumped {tk['ticker']} (-${dump:.1f}K)", "red")
+
+        new_mc = round(max(1.8, tk["mc_k"] + drift * 0.35), 2)
+        tk["mc_k"] = new_mc
+        tk["ath_mc_k"] = max(tk["ath_mc_k"], new_mc)
+        tk["curve_pct"] = round(min(100.0, (new_mc / 69.0) * 100.0), 1)
+        tk["rug_risk"] = int(min(95, max(12, tk["rug_risk"] + random.randint(-2, 3) + (1 if age > 35 else 0))))
+        tk["points"].append({"t": round(age, 1), "mc": new_mc})
+        if len(tk["points"]) > 180:
+            tk["points"].pop(0)
+
+        # Check Raydium Graduation ($69K) or Dev Rugpull!
+        rug_prob = 0.004 if age < 20 else (0.015 if age < 55 else 0.045)
+        if new_mc >= 69.0:
+            tk["status"] = "GRADUATED"
+            tk["ended_at"] = now
+            # Auto-settle holders with 1.5x graduation bonus!
+            for pid, pos in list(self.meme_positions.items()):
+                p = self.players.get(pid)
+                if p:
+                    payout = round(pos["tokens"] * 69.0 * 1.25, 2)
+                    prof = round(payout - pos["cost_sol"], 2)
+                    p["balance"] = round(p["balance"] + payout, 2)
+                    p["total_pnl"] = round(p["total_pnl"] + prof, 2)
+                    p["wins"] += 1
+            self.meme_positions = {}
+            self.meme_history.insert(0, {"ticker": tk["ticker"], "result": "RAYDIUM 🎓", "ath": tk["ath_mc_k"]})
+            self._push_tape("MOON", tk["ticker"], "🎓 GRADUATED TO RAYDIUM! Holders paid 1.25x bonus!", "green")
+        elif age > 12 and random.random() < rug_prob:
+            tk["status"] = "RUGGED"
+            tk["mc_k"] = 0.4
+            tk["curve_pct"] = 0.5
+            tk["points"].append({"t": round(age + 0.1, 1), "mc": 0.4})
+            tk["ended_at"] = now
+            for pid, pos in list(self.meme_positions.items()):
+                p = self.players.get(pid)
+                if p:
+                    p["total_pnl"] = round(p["total_pnl"] - pos["cost_sol"], 2)
+            self.meme_positions = {}
+            self.meme_history.insert(0, {"ticker": tk["ticker"], "result": "RUGGED 💀", "ath": tk["ath_mc_k"]})
+            self._push_tape("RUG", tk["ticker"], "💀 DEV RUGGED LIQUIDITY! (-99%)", "red")
+
+        if len(self.meme_history) > 10:
+            self.meme_history.pop()
+
+    def step(self) -> None:
+        now = time.time()
+        self._tick_crash(now)
+        self._tick_meme(now)
+
+    def get_snapshot(self, player_id: Optional[str] = None) -> Dict[str, Any]:
+        now = time.time()
+        countdown = max(0.0, round(5.5 - (now - self.crash_phase_start), 1)) if self.crash_phase == "BETTING" else 0.0
+        leaderboard = sorted(self.players.values(), key=lambda x: x["balance"], reverse=True)[:10]
+
+        player_data = None
+        meme_pos_view = None
+        if player_id and player_id in self.players:
+            player_data = self.players[player_id]
+            pos = self.meme_positions.get(player_id)
+            if pos:
+                val = round(pos["tokens"] * self.meme_token["mc_k"], 2)
+                pnl = round(val - pos["cost_sol"], 2)
+                pnl_pct = round((pnl / pos["cost_sol"]) * 100.0, 1) if pos["cost_sol"] > 0 else 0.0
+                meme_pos_view = {"cost_sol": pos["cost_sol"], "value_sol": val, "pnl_sol": pnl, "pnl_pct": pnl_pct}
+
+        return {
+            "crash": {
+                "nonce": self.nonce,
+                "phase": self.crash_phase,
+                "countdown": countdown,
+                "mult": self.crash_mult,
+                "seed_hash": self.crash_seed_hash,
+                "client_seed": self.client_seed,
+                "curve": self.crash_curve[-120:],
+                "bets": list(self.crash_bets.values()),
+                "history": self.crash_history[:12],
+            },
+            "meme": {
+                **self.meme_token,
+                "points": self.meme_token["points"][-120:],
+                "history": self.meme_history[:8],
+                "my_position": meme_pos_view,
+            },
+            "tape": self.tape[:18],
+            "chat": self.chat[-25:],
+            "leaderboard": [
+                {"name": x["name"], "balance": x["balance"], "pnl": x["total_pnl"], "wins": x["wins"]}
+                for x in leaderboard
+            ],
+            "player": player_data,
+        }

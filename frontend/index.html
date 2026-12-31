@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PUMP // ARENA — Provably Fair Crypto &amp; Meme-Coin Simulator</title>
+  <link rel="stylesheet" href="/css/arena.css" />
+</head>
+<body>
+  <div id="toastStack" class="toast-stack"></div>
+
+  <!-- TOP NEON HEADER -->
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-bolt">⚡</span>
+      <span class="brand-green">PUMP</span><span class="brand-sep">//</span><span class="brand-white">ARENA</span>
+      <span class="pill pill-cyan">PLAY-MONEY SIM • 0 REAL CRYPTO</span>
+    </div>
+
+    <div class="wallet-cluster">
+      <div class="bal-box">
+        <span class="lbl">VIRTUAL SOL</span>
+        <strong id="playerBal" class="green">10.00 SOL</strong>
+        <button id="btnFaucet" class="btn-mini" title="Free +10 SOL Refill when below 5 SOL">+10 FREE</button>
+      </div>
+      <button id="btnWallet" class="btn-wallet">🔌 CONNECT WALLET (DEVNET)</button>
+      <button id="btnFairModal" class="btn-ghost" title="Verify HMAC-SHA256 Provably Fair Seeds">🔐 FAIR</button>
+      <button id="btnSound" class="btn-ghost active" title="Toggle Arcade Sound FX">🔊 SFX</button>
+    </div>
+  </header>
+
+  <!-- LIVE PUMP.FUN-STYLE WHALE TAPE -->
+  <section class="tape-strip" id="tapeStrip">
+    <span class="tape-pill green">⚡ ARENA LIVE • PROVABLY FAIR HMAC-SHA256 • VIRTUAL SOL SIMULATOR</span>
+  </section>
+
+  <!-- MAIN 3-COLUMN ARENA GRID -->
+  <main class="arena-grid">
+    <!-- COLUMN 1: PROVABLY FAIR PUMP CRASH -->
+    <section class="card card-crash">
+      <div class="card-hdr">
+        <div class="card-title">
+          <span class="tag-green">1</span>
+          <span>🚀 PUMP CRASH</span>
+          <span id="crashRoundLbl" class="muted">#1</span>
+        </div>
+        <span id="crashPhaseBadge" class="badge badge-amber">BETTING</span>
+      </div>
+
+      <!-- PAST CRASH HISTORY PILLS (CLICK TO VERIFY) -->
+      <div class="history-strip" id="crashHistory">
+        <span class="muted" style="font-size:11px;">Click any past round to verify SHA-256 seed...</span>
+      </div>
+
+      <!-- LIVE ROCKET MULTIPLIER CANVAS -->
+      <div class="canvas-wrap">
+        <canvas id="crashCanvas" width="640" height="320"></canvas>
+        <div class="crash-overlay">
+          <div id="crashMultBig" class="mult-big green">1.00x</div>
+          <div id="crashSubTxt" class="mult-sub">NEXT LAUNCH IN 5.0s</div>
+        </div>
+      </div>
+
+      <!-- BET CONTROLS -->
+      <div class="controls-box">
+        <div class="ctrl-row">
+          <div class="field">
+            <label>BET (VIRTUAL SOL)</label>
+            <div class="quick-row">
+              <input type="number" id="crashBetAmt" value="1.00" step="0.5" min="0.1" max="100" />
+              <button class="btn-q" data-bet="0.5">0.5</button>
+              <button class="btn-q" data-bet="1">1</button>
+              <button class="btn-q" data-bet="2">2</button>
+              <button class="btn-q" data-bet="5">5</button>
+            </div>
+          </div>
+          <div class="field" style="max-width:130px;">
+            <label>AUTO CASHOUT (x)</label>
+            <input type="number" id="crashAutoOut" value="2.00" step="0.25" min="0" placeholder="0 = Off" />
+          </div>
+        </div>
+
+        <button id="btnCrashAction" class="btn-mega btn-green">PLACE BET (1.00 SOL)</button>
+
+        <div class="hash-line">
+          <span class="muted">SHA-256 COMMIT:</span>
+          <code id="crashHashShort" class="cyan">--</code>
+        </div>
+      </div>
+    </section>
+
+    <!-- COLUMN 2: PUMP.FUN MEME BONDING CURVE ARENA -->
+    <section class="card card-meme">
+      <div class="card-hdr">
+        <div class="card-title">
+          <span class="tag-pink">2</span>
+          <span id="memeTickerTitle">🐸 $PEPEGPT</span>
+          <span id="memeNameSub" class="muted">Pepe Neural AI</span>
+        </div>
+        <span id="memeStatusBadge" class="badge badge-green">LIVE CURVE</span>
+      </div>
+
+      <!-- MEME TELEMETRY & BONDING CURVE BAR -->
+      <div class="meme-stats">
+        <div><span class="lbl">MARKET CAP</span><strong id="memeMc" class="green">$5.0K</strong></div>
+        <div><span class="lbl">ATH</span><strong id="memeAth" class="amber">$5.0K</strong></div>
+        <div><span class="lbl">RUG RISK</span><strong id="memeRisk" class="pink">24%</strong></div>
+        <div><span class="lbl">MY PNL</span><strong id="memeMyPnl" class="muted">--</strong></div>
+      </div>
+
+      <div class="curve-bar-wrap">
+        <div class="curve-hdr">
+          <span class="lbl">BONDING CURVE TO RAYDIUM ($69K)</span>
+          <strong id="memeCurvePct" class="green">7.2%</strong>
+        </div>
+        <div class="curve-track"><div id="memeCurveFill" class="curve-fill" style="width:7%;"></div></div>
+      </div>
+
+      <!-- LIVE BONDING CURVE CANVAS -->
+      <div class="canvas-wrap meme-canvas-wrap">
+        <canvas id="memeCanvas" width="640" height="270"></canvas>
+      </div>
+
+      <!-- INSTANT APE BUY / SELL CONTROLS -->
+      <div class="controls-box">
+        <div class="ape-grid">
+          <button class="btn-ape btn-buy" data-sol="0.5">APE 0.5 SOL</button>
+          <button class="btn-ape btn-buy" data-sol="1">APE 1.0 SOL</button>
+          <button class="btn-ape btn-buy" data-sol="2">APE 2.0 SOL</button>
+        </div>
+        <div class="dump-grid">
+          <button id="btnSell50" class="btn-ape btn-warn">SELL 50%</button>
+          <button id="btnSell100" class="btn-ape btn-sell">DUMP 100%</button>
+        </div>
+        <div class="history-strip" id="memeHistory">
+          <span class="muted" style="font-size:11px;">Recent launches...</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- COLUMN 3: LEADERBOARD + LIVE DEGEN CHAT -->
+    <section class="card card-social">
+      <div class="card-hdr">
+        <div class="card-title">
+          <span class="tag-amber">3</span>
+          <span>🏆 LEADERBOARD &amp; CHAT</span>
+        </div>
+        <span id="wsBadge" class="badge badge-green">LIVE</span>
+      </div>
+
+      <div class="lb-wrap">
+        <table class="lb-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>DEGEN</th>
+              <th class="num">SOL</th>
+              <th class="num">PNL</th>
+            </tr>
+          </thead>
+          <tbody id="leaderboardBody"></tbody>
+        </table>
+      </div>
+
+      <div class="chat-hdr">💬 LIVE DEGEN CHAT</div>
+      <div id="chatMessages" class="chat-messages"></div>
+      <div class="chat-input-row">
+        <input id="chatInput" type="text" maxlength="140" placeholder="Shill a coin or say gm..." />
+        <button id="btnSendChat" class="btn-mini">SEND</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- PROVABLY FAIR VERIFIER MODAL -->
+  <div id="fairModal" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-hdr">
+        <span>🔐 PROVABLY FAIR HMAC-SHA256 VERIFIER</span>
+        <button id="closeFairBtn" class="btn-mini">ESC</button>
+      </div>
+      <div class="modal-body">
+        <p class="muted" style="font-size:11px;">Every Crash round commits to <code>SHA-256(server_seed)</code> before betting closes, then reveals <code>server_seed</code> after the crash so anyone can mathematically verify fairness.</p>
+        <div class="field"><label>SERVER SEED (REVEALED)</label><input id="vfServerSeed" type="text" /></div>
+        <div class="field"><label>SERVER SEED HASH (COMMIT)</label><input id="vfServerHash" type="text" /></div>
+        <div class="ctrl-row">
+          <div class="field"><label>CLIENT SEED</label><input id="vfClientSeed" type="text" /></div>
+          <div class="field" style="max-width:110px;"><label>NONCE</label><input id="vfNonce" type="number" /></div>
+        </div>
+        <button id="btnRunVerify" class="btn-mega btn-green" style="padding:8px;">VERIFY CRYPTOGRAPHIC PROOF</button>
+        <div id="vfResult" class="vf-result muted">Click any past round pill or enter seeds above.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- WALLET CONNECT MODAL (PHANTOM DEVNET / METAMASK) -->
+  <div id="walletModal" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-hdr">
+        <span>🔌 CONNECT WEB3 WALLET (TESTNET / DEVNET)</span>
+        <button id="closeWalletBtn" class="btn-mini">ESC</button>
+      </div>
+      <div class="modal-body">
+        <p class="muted" style="font-size:11px;">Connect Phantom (Solana Devnet) or MetaMask to use your wallet address on the Leaderboard &amp; Chat. <strong>Zero real funds are ever requested or spent.</strong></p>
+        <button id="btnConnectPhantom" class="btn-mega btn-green" style="padding:10px;">👻 CONNECT PHANTOM (SOLANA DEVNET)</button>
+        <button id="btnConnectMetaMask" class="btn-mega btn-warn" style="padding:10px;">🦊 CONNECT METAMASK (EVM TESTNET)</button>
+        <div id="walletInfoBox" class="vf-result muted">Not connected (playing with Guest Virtual SOL).</div>
+        <a href="https://faucet.solana.com/" target="_blank" rel="noopener" class="cyan" style="font-size:11px;">💧 Need free Solana Devnet Test SOL? Open Solana Faucet ↗</a>
+      </div>
+    </div>
+  </div>
+
+  <script src="/js/sound.js"></script>
+  <script src="/js/arena.js"></script>
+</body>
+</html>
